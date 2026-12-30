@@ -95,17 +95,20 @@ jobs:
             chmod 700 "$RUNNER_TEMP/source-askpass.sh"
             echo "SOURCE_DEPLOY_KEY is a GitHub token; value not displayed."
           else
-            case "$key" in
+            trimmed="${key#"${key%%[![:space:]]*}"}"
+            trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
+            case "$trimmed" in
               ssh-ed25519\ *|ssh-rsa\ *|ecdsa-sha2-*\ *) echo "SOURCE_KEY_KIND=ssh-public-key" ;;
               *"PUBLIC KEY"*) echo "SOURCE_KEY_KIND=public-key-pem" ;;
               *) echo "SOURCE_KEY_KIND=unknown" ;;
             esac
-            case "$key" in
+            case "$trimmed" in
               ssh-*|ecdsa-*|sk-*) echo "SOURCE_KEY_PREFIX=ssh-like" ;;
               https://*|http://*) echo "SOURCE_KEY_PREFIX=url" ;;
               *) echo "SOURCE_KEY_PREFIX=other" ;;
             esac
-            case "$key" in *" "*) echo "SOURCE_KEY_HAS_SPACE=yes" ;; *) echo "SOURCE_KEY_HAS_SPACE=no" ;; esac
+            case "$trimmed" in *" "*) echo "SOURCE_KEY_HAS_SPACE=yes" ;; *) echo "SOURCE_KEY_HAS_SPACE=no" ;; esac
+            case "$trimmed" in *AAAA*) echo "SOURCE_KEY_HAS_AAAA=yes" ;; *) echo "SOURCE_KEY_HAS_AAAA=no" ;; esac
             echo "::error::SOURCE_DEPLOY_KEY is neither a supported SSH private key nor a GitHub token"
             exit 1
           fi
@@ -329,17 +332,20 @@ jobs:
             chmod 700 "$RUNNER_TEMP/source-askpass.sh"
             echo "SOURCE_DEPLOY_KEY is a GitHub token; value not displayed."
           else
-            case "$key" in
+            trimmed="${key#"${key%%[![:space:]]*}"}"
+            trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
+            case "$trimmed" in
               ssh-ed25519\ *|ssh-rsa\ *|ecdsa-sha2-*\ *) echo "SOURCE_KEY_KIND=ssh-public-key" ;;
               *"PUBLIC KEY"*) echo "SOURCE_KEY_KIND=public-key-pem" ;;
               *) echo "SOURCE_KEY_KIND=unknown" ;;
             esac
-            case "$key" in
+            case "$trimmed" in
               ssh-*|ecdsa-*|sk-*) echo "SOURCE_KEY_PREFIX=ssh-like" ;;
               https://*|http://*) echo "SOURCE_KEY_PREFIX=url" ;;
               *) echo "SOURCE_KEY_PREFIX=other" ;;
             esac
-            case "$key" in *" "*) echo "SOURCE_KEY_HAS_SPACE=yes" ;; *) echo "SOURCE_KEY_HAS_SPACE=no" ;; esac
+            case "$trimmed" in *" "*) echo "SOURCE_KEY_HAS_SPACE=yes" ;; *) echo "SOURCE_KEY_HAS_SPACE=no" ;; esac
+            case "$trimmed" in *AAAA*) echo "SOURCE_KEY_HAS_AAAA=yes" ;; *) echo "SOURCE_KEY_HAS_AAAA=no" ;; esac
             echo "::error::SOURCE_DEPLOY_KEY is neither a supported SSH private key nor a GitHub token"
             exit 1
           fi
