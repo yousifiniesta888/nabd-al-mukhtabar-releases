@@ -44,98 +44,38 @@ jobs:
       contents: read
 
     steps:
-      - name: Verify SOURCE_DEPLOY_KEY is present
+      - name: Verify SOURCE_REPO_TOKEN is present
         shell: bash
         env:
-          SOURCE_DEPLOY_KEY: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          SOURCE_REPO_TOKEN: ${{ secrets.SOURCE_REPO_TOKEN }}
         run: |
           set -euo pipefail
-          if [ -z "${SOURCE_DEPLOY_KEY:-}" ]; then
-            echo "::error::SOURCE_DEPLOY_KEY is not available"
+          if [ -z "${SOURCE_REPO_TOKEN:-}" ]; then
+            echo "::error::SOURCE_REPO_TOKEN is not available"
             exit 1
           fi
-          echo "SOURCE_DEPLOY_KEY is present; value not displayed."
-
-      - name: Prepare source credentials
-        shell: bash
-        env:
-          SOURCE_DEPLOY_KEY: ${{ secrets.SOURCE_DEPLOY_KEY }}
-        run: |
-          set -euo pipefail
-          key="${SOURCE_DEPLOY_KEY:-}"
-          if [ -z "$key" ]; then
-            echo "::error::SOURCE_DEPLOY_KEY is not available"
-            exit 1
-          fi
-          key="${key//$'\r'/}"
-          case "$key" in
-            *$'\n'*) ;;
-            *) key=$(printf '%s' "$key" | sed 's/\\n/\n/g') ;;
+          case "$SOURCE_REPO_TOKEN" in
+            github_pat_*) echo "SOURCE_REPO_TOKEN is a fine-grained token; value not displayed." ;;
+            *) echo "SOURCE_REPO_TOKEN is present; value not displayed." ;;
           esac
-          key_file="$RUNNER_TEMP/source-key"
-          printf '%s\n' "$key" > "$key_file"
-          chmod 600 "$key_file"
-          echo "source_key_bytes=$(wc -c < "$key_file")"
-          echo "source_key_lines=$(wc -l < "$key_file")"
-          if grep -q 'BEGIN .*PRIVATE KEY' "$key_file"; then
-            echo "SOURCE_KEY_TYPE=ssh" >> "$GITHUB_ENV"
-            ssh-keygen -y -f "$key_file" >/dev/null
-            ssh-keyscan github.com > "$RUNNER_TEMP/source-known-hosts" 2>/dev/null
-            echo "SOURCE_DEPLOY_KEY is a valid SSH private key; value not displayed."
-          elif [[ "$key" == ghp_* || "$key" == github_pat_* || "$key" == gho_* ]]; then
-            echo "SOURCE_KEY_TYPE=token" >> "$GITHUB_ENV"
-            echo "SOURCE_TOKEN=$key" >> "$GITHUB_ENV"
-            cat > "$RUNNER_TEMP/source-askpass.sh" <<'ASKPASS'
-          #!/bin/sh
-          case "$1" in
-            *Username*) printf '%s\n' 'x-access-token' ;;
-            *) printf '%s\n' "$SOURCE_TOKEN" ;;
-          esac
-          ASKPASS
-            chmod 700 "$RUNNER_TEMP/source-askpass.sh"
-            echo "SOURCE_DEPLOY_KEY is a GitHub token; value not displayed."
-          else
-            trimmed="${key#"${key%%[![:space:]]*}"}"
-            trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
-            case "$trimmed" in
-              ssh-ed25519\ *|ssh-rsa\ *|ecdsa-sha2-*\ *) echo "SOURCE_KEY_KIND=ssh-public-key" ;;
-              *"PUBLIC KEY"*) echo "SOURCE_KEY_KIND=public-key-pem" ;;
-              *) echo "SOURCE_KEY_KIND=unknown" ;;
-            esac
-            case "$trimmed" in
-              ssh-*|ecdsa-*|sk-*) echo "SOURCE_KEY_PREFIX=ssh-like" ;;
-              https://*|http://*) echo "SOURCE_KEY_PREFIX=url" ;;
-              *) echo "SOURCE_KEY_PREFIX=other" ;;
-            esac
-            case "$trimmed" in *" "*) echo "SOURCE_KEY_HAS_SPACE=yes" ;; *) echo "SOURCE_KEY_HAS_SPACE=no" ;; esac
-            case "$trimmed" in *AAAA*) echo "SOURCE_KEY_HAS_AAAA=yes" ;; *) echo "SOURCE_KEY_HAS_AAAA=no" ;; esac
-            echo "::error::SOURCE_DEPLOY_KEY is neither a supported SSH private key nor a GitHub token"
-            exit 1
-          fi
 
       - name: Checkout private source at exact commit
+        uses: actions/checkout@v4
+        with:
+          repository: yousifiniesta888/nabd-al-mukhtabar
+          ref: ${{ inputs.source_commit }}
+          path: source
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact source commit
         shell: bash
+        working-directory: source
         env:
           SOURCE_COMMIT: ${{ inputs.source_commit }}
         run: |
           set -euo pipefail
-          mkdir -p source
-          cd source
-          git init -q
-          if [ "$SOURCE_KEY_TYPE" = "token" ]; then
-            git remote add origin https://github.com/yousifiniesta888/nabd-al-mukhtabar.git
-            export GIT_ASKPASS="$RUNNER_TEMP/source-askpass.sh"
-            export GIT_TERMINAL_PROMPT=0
-            export SOURCE_TOKEN="$SOURCE_TOKEN"
-          else
-            git remote add origin git@github.com:yousifiniesta888/nabd-al-mukhtabar.git
-            export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/source-key -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/source-known-hosts"
-          fi
-          if ! git fetch --depth=1 origin "$SOURCE_COMMIT"; then
-            git fetch --depth=1 origin fix/report-template-improvements
-            test "$(git rev-parse FETCH_HEAD)" = "$SOURCE_COMMIT"
-          fi
-          git checkout -q --detach FETCH_HEAD
           actual=$(git rev-parse HEAD)
           test "$actual" = "$SOURCE_COMMIT"
           echo "Verified read-only source access at $actual"
@@ -281,98 +221,38 @@ jobs:
       contents: write
 
     steps:
-      - name: Verify SOURCE_DEPLOY_KEY is present
+      - name: Verify SOURCE_REPO_TOKEN is present
         shell: bash
         env:
-          SOURCE_DEPLOY_KEY: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          SOURCE_REPO_TOKEN: ${{ secrets.SOURCE_REPO_TOKEN }}
         run: |
           set -euo pipefail
-          if [ -z "${SOURCE_DEPLOY_KEY:-}" ]; then
-            echo "::error::SOURCE_DEPLOY_KEY is not available"
+          if [ -z "${SOURCE_REPO_TOKEN:-}" ]; then
+            echo "::error::SOURCE_REPO_TOKEN is not available"
             exit 1
           fi
-          echo "SOURCE_DEPLOY_KEY is present; value not displayed."
-
-      - name: Prepare source credentials
-        shell: bash
-        env:
-          SOURCE_DEPLOY_KEY: ${{ secrets.SOURCE_DEPLOY_KEY }}
-        run: |
-          set -euo pipefail
-          key="${SOURCE_DEPLOY_KEY:-}"
-          if [ -z "$key" ]; then
-            echo "::error::SOURCE_DEPLOY_KEY is not available"
-            exit 1
-          fi
-          key="${key//$'\r'/}"
-          case "$key" in
-            *$'\n'*) ;;
-            *) key=$(printf '%s' "$key" | sed 's/\\n/\n/g') ;;
+          case "$SOURCE_REPO_TOKEN" in
+            github_pat_*) echo "SOURCE_REPO_TOKEN is a fine-grained token; value not displayed." ;;
+            *) echo "SOURCE_REPO_TOKEN is present; value not displayed." ;;
           esac
-          key_file="$RUNNER_TEMP/source-key"
-          printf '%s\n' "$key" > "$key_file"
-          chmod 600 "$key_file"
-          echo "source_key_bytes=$(wc -c < "$key_file")"
-          echo "source_key_lines=$(wc -l < "$key_file")"
-          if grep -q 'BEGIN .*PRIVATE KEY' "$key_file"; then
-            echo "SOURCE_KEY_TYPE=ssh" >> "$GITHUB_ENV"
-            ssh-keygen -y -f "$key_file" >/dev/null
-            ssh-keyscan github.com > "$RUNNER_TEMP/source-known-hosts" 2>/dev/null
-            echo "SOURCE_DEPLOY_KEY is a valid SSH private key; value not displayed."
-          elif [[ "$key" == ghp_* || "$key" == github_pat_* || "$key" == gho_* ]]; then
-            echo "SOURCE_KEY_TYPE=token" >> "$GITHUB_ENV"
-            echo "SOURCE_TOKEN=$key" >> "$GITHUB_ENV"
-            cat > "$RUNNER_TEMP/source-askpass.sh" <<'ASKPASS'
-          #!/bin/sh
-          case "$1" in
-            *Username*) printf '%s\n' 'x-access-token' ;;
-            *) printf '%s\n' "$SOURCE_TOKEN" ;;
-          esac
-          ASKPASS
-            chmod 700 "$RUNNER_TEMP/source-askpass.sh"
-            echo "SOURCE_DEPLOY_KEY is a GitHub token; value not displayed."
-          else
-            trimmed="${key#"${key%%[![:space:]]*}"}"
-            trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
-            case "$trimmed" in
-              ssh-ed25519\ *|ssh-rsa\ *|ecdsa-sha2-*\ *) echo "SOURCE_KEY_KIND=ssh-public-key" ;;
-              *"PUBLIC KEY"*) echo "SOURCE_KEY_KIND=public-key-pem" ;;
-              *) echo "SOURCE_KEY_KIND=unknown" ;;
-            esac
-            case "$trimmed" in
-              ssh-*|ecdsa-*|sk-*) echo "SOURCE_KEY_PREFIX=ssh-like" ;;
-              https://*|http://*) echo "SOURCE_KEY_PREFIX=url" ;;
-              *) echo "SOURCE_KEY_PREFIX=other" ;;
-            esac
-            case "$trimmed" in *" "*) echo "SOURCE_KEY_HAS_SPACE=yes" ;; *) echo "SOURCE_KEY_HAS_SPACE=no" ;; esac
-            case "$trimmed" in *AAAA*) echo "SOURCE_KEY_HAS_AAAA=yes" ;; *) echo "SOURCE_KEY_HAS_AAAA=no" ;; esac
-            echo "::error::SOURCE_DEPLOY_KEY is neither a supported SSH private key nor a GitHub token"
-            exit 1
-          fi
 
       - name: Checkout private source at exact commit
+        uses: actions/checkout@v4
+        with:
+          repository: yousifiniesta888/nabd-al-mukhtabar
+          ref: ${{ inputs.source_commit }}
+          path: source
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact source commit
         shell: bash
+        working-directory: source
         env:
           SOURCE_COMMIT: ${{ inputs.source_commit }}
         run: |
           set -euo pipefail
-          mkdir -p source
-          cd source
-          git init -q
-          if [ "$SOURCE_KEY_TYPE" = "token" ]; then
-            git remote add origin https://github.com/yousifiniesta888/nabd-al-mukhtabar.git
-            export GIT_ASKPASS="$RUNNER_TEMP/source-askpass.sh"
-            export GIT_TERMINAL_PROMPT=0
-            export SOURCE_TOKEN="$SOURCE_TOKEN"
-          else
-            git remote add origin git@github.com:yousifiniesta888/nabd-al-mukhtabar.git
-            export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/source-key -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/source-known-hosts"
-          fi
-          if ! git fetch --depth=1 origin "$SOURCE_COMMIT"; then
-            git fetch --depth=1 origin fix/report-template-improvements
-            test "$(git rev-parse FETCH_HEAD)" = "$SOURCE_COMMIT"
-          fi
-          git checkout -q --detach FETCH_HEAD
           actual=$(git rev-parse HEAD)
           test "$actual" = "$SOURCE_COMMIT"
           echo "Verified read-only source access at $actual"
